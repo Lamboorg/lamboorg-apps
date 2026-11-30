@@ -1,9 +1,9 @@
 # all icons from the new mascot (logo-103.png: 103x103 pixel art on white, the cat bleeds off the bottom)
 from PIL import Image, ImageDraw, ImageFilter
 import numpy as np, os
-sp = Image.open('logo-103.png').convert('RGBA'); Z = sp.size[0]
+sp = Image.open('logo-96.png').convert('RGBA'); Z = sp.size[0]   # face in the middle, ears touching the top, the weight on the left; Z = sp.size[0]
 A = '/home/claude/lamboorg-apps'; R = A + '/android/app/src/main/res'; SITE = '/home/claude/lamboorg/out'
-def art(S, frac=1.0):
+def art(S, frac=0.95):
     """white square S, the logo frac of its width, centred, sitting on the bottom edge (crisp pixels: nearest, then smooth down)"""
     big = sp.resize((Z * 12, Z * 12), Image.NEAREST)
     w = int(S * frac); im = Image.new('RGBA', (S, S), (255, 255, 255, 255))
@@ -26,13 +26,11 @@ for d, f in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.item
     a = np.asarray(fg.convert('L')); m = Image.fromarray(((a < 70) * 255).astype(np.uint8))   # themed icon: the black outlines
     w = Image.new('RGBA', (S, S), (255, 255, 255, 0)); w.putalpha(m); w.save(p + '/ic_launcher_monochrome.png')
 # notification icon: the head's silhouette in white
-bg = np.load('bgmask.npy')[:, 14:117]
-head = np.zeros((103, 103), bool); head[6:6 + 97] = ~bg
+bg = np.load('bgmask.npy')[:96, 0:96]
+head = ~bg
 L = np.asarray(sp.convert('L'))
-eye = (L < 45); eye[:, :18] = False; eye[:, 70:] = False; eye[:48] = False; eye[76:] = False   # the big black eye becomes a hole
-band = np.zeros_like(head); band[38:50] = True   # a gap under the bandana so it reads as a headband
-sil_a = head & ~eye
-sil = Image.fromarray((sil_a * 255).astype(np.uint8)).crop((4, 4, 103, 82))
+eye = (L < 45); eye[:, :30] = False; eye[:, 72:] = False; eye[:42] = False; eye[68:] = False   # the big black eye becomes a hole
+sil = Image.fromarray(((head & ~eye) * 255).astype(np.uint8)).crop((4, 0, 96, 78))
 side = max(sil.size); sq = Image.new('L', (side, side), 0); sq.paste(sil, ((side - sil.width) // 2, side - sil.height))
 for d, s in {'mdpi': 24, 'hdpi': 36, 'xhdpi': 48, 'xxhdpi': 72, 'xxxhdpi': 96}.items():
     a = sq.resize((side * 8, side * 8), Image.NEAREST).resize((s, s), Image.LANCZOS)
