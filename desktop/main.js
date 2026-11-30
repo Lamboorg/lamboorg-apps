@@ -1,5 +1,5 @@
 // Lamboorg Ultra desktop: the live site in its own window. The site updates itself, so this app rarely needs updating.
-const { app, BrowserWindow, shell, Menu, nativeTheme, session } = require('electron');
+const { app, BrowserWindow, shell, Menu, nativeTheme, session, ipcMain, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -22,7 +22,7 @@ function create() {
     width: st.width, height: st.height, x: st.x, y: st.y, minWidth: 380, minHeight: 560,
     backgroundColor: '#050506', title: 'Lamboorg Ultra', autoHideMenuBar: true, show: false,
     icon: path.join(__dirname, 'build', 'icon.png'),
-    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: true }
+    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: true, preload: path.join(__dirname, 'preload.js') }
   });
   if (st.max) win.maximize();
   win.webContents.setUserAgent(win.webContents.getUserAgent().replace(/Electron\/\S+\s?/, '') + ' LamboorgDesktop/' + app.getVersion());
@@ -55,7 +55,36 @@ function linuxIntegrate() {
   } catch (e) { /* not important enough to stop the app */ }
 }
 
+// ---------- app updates from inside the app ----------
+// Windows + Linux: electron-updater downloads the new version in the background from the GitHub release,
+// the site shows "app update · install", one click restarts into it. macOS (unsigned, can't self-update): the button downloads the new .dmg.
+const REL = 'https://github.com/Lamboorg/lamboorg-apps/releases/latest/download/';
+let updInfo = null, au = null;
+const sendUpd = () => { const w = BrowserWindow.getAllWindows()[0]; if (w && updInfo) w.webContents.send('lu-update', updInfo); };
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+async function checkMac() {
+  try { const r = await net.fetch(REL + 'desktop-version.txt'); if (!r.ok) return; const v = (await r.text()).trim();
+    if (/^\d+\.\d+\.\d+$/.test(v) && newer(v, app.getVersion())) { updInfo = { version: v, ready: false, url: REL + 'Lamboorg-Ultra.dmg' }; sendUpd(); } } catch (e) {}
+}
+function initUpdates() {
+  ipcMain.on('lu-update-ask', e => { if (updInfo) e.sender.send('lu-update', updInfo); });
+  ipcMain.on('lu-update-install', () => {
+    if (!updInfo) return;
+    if (updInfo.ready && au) { setImmediate(() => au.quitAndInstall(true, true)); }
+    else if (updInfo.url) shell.openExternal(updInfo.url);
+  });
+  if (!app.isPackaged) return;
+  if (process.platform === 'darwin') { checkMac(); setInterval(checkMac, 6 * 3600e3); return; }
+  try { au = require('electron-updater').autoUpdater; } catch (e) { return; }
+  au.autoDownload = true; au.autoInstallOnAppQuit = true;
+  au.on('update-downloaded', i => { updInfo = { version: i.version, ready: true }; sendUpd(); });
+  au.on('error', () => {});
+  const go = () => au.checkForUpdates().catch(() => {});
+  go(); setInterval(go, 6 * 3600e3);
+}
+
 app.whenReady().then(() => {
+  initUpdates();
   linuxIntegrate();
   // camera / mic for calls and QR, notifications, clipboard, full screen: only for the Lamboorg site
   const ok = ['media', 'notifications', 'clipboard-sanitized-write', 'clipboard-read', 'fullscreen', 'mediaKeySystem'];

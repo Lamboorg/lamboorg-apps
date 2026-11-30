@@ -22,10 +22,18 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
+      - name: App version (1.1.<commits that changed the desktop app>)
+        shell: bash
+        run: |
+          V="1.1.$(git rev-list --count HEAD -- .)"
+          npm version "$V" --no-git-tag-version --allow-same-version
+          echo "$V" > dist-version.txt
       - run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -37,12 +45,26 @@ jobs:
             desktop/dist/Lamboorg-Ultra.dmg
             desktop/dist/Lamboorg-Ultra.AppImage
             desktop/dist/Lamboorg-Ultra.deb
+            desktop/dist/latest*.yml
+            desktop/dist/*.blockmap
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: desktop-version
+          path: desktop/dist-version.txt
 
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: App version (100 + commits that changed the Android app)
+        run: |
+          C=$((100 + $(git rev-list --count HEAD -- android)))
+          echo "LU_VERSION_CODE=$C" >> "$GITHUB_ENV"
+          echo "$C" > android-version.txt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -76,7 +98,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: Lamboorg-Ultra.apk
+          path: |
+            Lamboorg-Ultra.apk
+            android-version.txt
           if-no-files-found: error
 
   release:
@@ -87,7 +111,9 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - run: ls -la out
+      - run: |
+          mv out/dist-version.txt out/desktop-version.txt
+          ls -la out
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}

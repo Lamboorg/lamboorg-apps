@@ -1,6 +1,8 @@
 plugins { id 'com.android.application' }
 
 def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+// app version = 100 + number of commits that changed the Android app: only real app changes trigger the in-app update
+def code = (System.getenv('LU_VERSION_CODE') ?: "${run}") as Integer
 
 android {
     namespace 'org.lamboorg.ultra'
@@ -9,8 +11,8 @@ android {
         applicationId 'org.lamboorg.ultra'
         minSdk 24
         targetSdk 34
-        versionCode run
-        versionName "1.0.${run}"
+        versionCode code
+        versionName "1.1.${code - 100}"
     }
     // every release is signed with the same Lamboorg key (kept in GitHub secrets), so updates install over the old app
     signingConfigs {

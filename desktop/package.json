@@ -27,6 +27,7 @@
     },
     "files": [
       "main.js",
+      "preload.js",
       "offline.html",
       "build/icon.png"
     ],
@@ -77,6 +78,17 @@
         "StartupWMClass": "lamboorg-ultra",
         "Name": "Lamboorg Ultra"
       }
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Lamboorg",
+        "repo": "lamboorg-apps",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   }
 }

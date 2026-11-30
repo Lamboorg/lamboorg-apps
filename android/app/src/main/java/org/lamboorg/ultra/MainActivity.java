@@ -146,6 +146,7 @@ public class MainActivity extends Activity {
 
         // native push for the site (the WebView itself can't do web push): window.LamboorgNative
         web.addJavascriptInterface(new Bridge(), "LamboorgNative");
+        Updater.check(this, this::tellUpdate);
         Push.listener = () -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.LU_nativePush&&window.LU_nativePush()", null); });
 
         // always load the live site fresh (a restored WebView shows the old cached page, so site updates wouldn't arrive)
@@ -246,6 +247,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pushDisable() { Push.unregister(MainActivity.this); }
         @JavascriptInterface public void saveRing(String json) { Push.saveRing(MainActivity.this, json); }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+        /** app (client) updates: state for the site's "app update" note, and the one-tap install */
+        @JavascriptInterface public String clientUpdate() { return Updater.json(); }
+        @JavascriptInterface public void installUpdate() { runOnUiThread(() -> Updater.install(MainActivity.this, MainActivity.this::tellUpdate)); }
         /** the site's theme: the strip around the camera cutout + system bars get the page's edge colour */
         @JavascriptInterface public void setTheme(String color, boolean light) { runOnUiThread(() -> applyBars(color, light)); }
     }
@@ -284,12 +288,16 @@ public class MainActivity extends Activity {
         else moveTaskToBack(true);   // like a real app: leaves it running in the background
     }
 
+    private void tellUpdate() { if (web != null) web.evaluateJavascript("window.LU_clientUpdate&&window.LU_clientUpdate()", null); }
+
     private long pausedAt = 0;
     @Override
     protected void onResume() {
         super.onResume();
         if (pausedAt > 0 && System.currentTimeMillis() - pausedAt > 30 * 60 * 1000 && web != null && fullVideo == null) web.reload();   // away for 30+ min: fresh start, newest version
         pausedAt = 0;
+        Updater.resume(this, this::tellUpdate);
+        Updater.check(this, this::tellUpdate);
     }
 
     @Override
