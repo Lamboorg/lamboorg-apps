@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -249,6 +250,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pushDisable() { Push.unregister(MainActivity.this); }
         @JavascriptInterface public void saveRing(String json) { Push.saveRing(MainActivity.this, json); }
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }
+        /** silent / vibrate: stories start without sound (the site asks this when a story opens) */
+        @JavascriptInterface public String ringerMode() {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null) return "normal";
+            switch (am.getRingerMode()) {
+                case AudioManager.RINGER_MODE_SILENT: return "silent";
+                case AudioManager.RINGER_MODE_VIBRATE: return "vibrate";
+                default: return "normal";
+            }
+        }
         /** app (client) updates: state for the site's "app update" note, and the one-tap install */
         @JavascriptInterface public String clientUpdate() { return Updater.json(); }
         @JavascriptInterface public void installUpdate() { runOnUiThread(() -> Updater.install(MainActivity.this, MainActivity.this::tellUpdate)); }
@@ -280,6 +291,16 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         Uri link = intent.getData();
         if (link != null && HOST.equals(link.getHost())) web.loadUrl(link.toString());
+    }
+
+    /** volume keys still change the media volume as always; the site also hears about it (volume up = turn story sound on) */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (web != null && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('lu-volume',{detail:'" + (k == KeyEvent.KEYCODE_VOLUME_UP ? "up" : "down") + "'}))", null);
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     @SuppressWarnings("deprecation")
